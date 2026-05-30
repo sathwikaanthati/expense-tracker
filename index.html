@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>💸 Expense Tracker</h1>
+
+        <div class="budget-box">
+            <input type="number" id="budgetInput" placeholder="Set monthly budget (₹)" />
+            <button onclick="setBudget()">Set Budget</button>
+        </div>
+
+        <div class="budget-bar-container" id="budgetBarContainer" style="display:none">
+            <div class="budget-label">
+                <span>Budget: ₹<span id="budgetAmount">0</span></span>
+                <span>Used: <span id="budgetPercent">0%</span></span>
+            </div>
+            <div class="budget-bar">
+                <div class="budget-fill" id="budgetFill"></div>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <div class="left-panel">
+                <div class="input-box">
+                    <input type="text" id="expenseName" placeholder="Expense name" />
+                    <input type="number" id="expenseAmount" placeholder="Amount (₹)" />
+                    <select id="expenseCategory">
+                        <option value="Food">🍔 Food</option>
+                        <option value="Travel">✈️ Travel</option>
+                        <option value="Shopping">🛍️ Shopping</option>
+                        <option value="Bills">📄 Bills</option>
+                        <option value="Other">📦 Other</option>
+                    </select>
+                    <button onclick="addExpense()">Add Expense</button>
+                </div>
+                <div class="total" id="totalBox">
+                    Total Spent: ₹<span id="total">0</span>
+                </div>
+                <ul id="expenseList"></ul>
+            </div>
+            <div class="right-panel">
+                <canvas id="myChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    let expenses = JSON.parse(localStorage.getItem('expenses')) || [];
+    let budget = parseFloat(localStorage.getItem('budget')) || 0;
+
+    function setBudget() {
+        const val = document.getElementById('budgetInput').value;
+        if (!val) { alert('Please enter a budget!'); return; }
+        budget = parseFloat(val);
+        localStorage.setItem('budget', budget);
+        document.getElementById('budgetInput').value = '';
+        displayExpenses();
+    }
+
+    function addExpense() {
+        const name = document.getElementById('expenseName').value;
+        const amount = document.getElementById('expenseAmount').value;
+        const category = document.getElementById('expenseCategory').value;
+
+        if (!name || !amount) {
+            alert('Please fill in both fields!');
+            return;
+        }
+
+        expenses.push({ name, amount: parseFloat(amount), category });
+        localStorage.setItem('expenses', JSON.stringify(expenses));
+
+        document.getElementById('expenseName').value = '';
+        document.getElementById('expenseAmount').value = '';
+
+        displayExpenses();
+    }
+
+    function deleteExpense(index) {
+        expenses.splice(index, 1);
+        localStorage.setItem('expenses', JSON.stringify(expenses));
+        displayExpenses();
+    }
+
+    let chartInstance = null;
+
+    function displayExpenses() {
+        const list = document.getElementById('expenseList');
+        const totalDisplay = document.getElementById('total');
+        const totalBox = document.getElementById('totalBox');
+
+        list.innerHTML = '';
+        let total = 0;
+
+        expenses.forEach(function(expense, index) {
+            total += expense.amount;
+            list.innerHTML += `
+                <li>
+                    <span class="exp-name">${expense.category} ${expense.name}</span>
+                    <span class="exp-amount">₹${expense.amount}</span>
+                    <button class="delete-btn" onclick="deleteExpense(${index})">Delete</button>
+                </li>
+            `;
+        });
+
+        totalDisplay.textContent = total;
+
+        if (budget > 0) {
+            document.getElementById('budgetBarContainer').style.display = 'block';
+            const percent = Math.min((total / budget) * 100, 100).toFixed(0);
+            document.getElementById('budgetPercent').textContent = percent + '%';
+            document.getElementById('budgetAmount').textContent = budget;
+            const fill = document.getElementById('budgetFill');
+            fill.style.width = percent + '%';
+            fill.style.background = percent > 80 ? '#ef4444' : percent > 50 ? '#f59e0b' : '#22c55e';
+            totalBox.style.background = percent >= 100 ? '#fee2e2' : '#f0f0ff';
+            totalBox.style.color = percent >= 100 ? '#ef4444' : '#667eea';
+            if (percent >= 100) alert('⚠️ Budget exceeded!');
+        }
+
+        const categories = ['Food', 'Travel', 'Shopping', 'Bills', 'Other'];
+        const categoryTotals = categories.map(cat =>
+            expenses.filter(e => e.category === cat).reduce((sum, e) => sum + e.amount, 0)
+        );
+
+        if (chartInstance) chartInstance.destroy();
+        const ctx = document.getElementById('myChart').getContext('2d');
+        chartInstance = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: categories,
+                datasets: [{
+                    data: categoryTotals,
+                    backgroundColor: ['#667eea', '#f59e0b', '#22c55e', '#ef4444', '#a855f7']
+                }]
+            },
+            options: {
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+    }
+
+    displayExpenses();
+    </script>
+</body>
+</html>
